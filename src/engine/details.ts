@@ -39,9 +39,9 @@ export function detailText(grid: Logged, bchUsd?: string): string {
     now > 0n ? `Price: ${price(now)}` : 'Price: pending',
     '', 'OPEN ORDERS', ...(sells.length ? sells : ['No tokens to sell']), ...(buys.length ? buys : ['No buy level below the price']),
     'The bot watches these prices; they are not orders on-chain.',
-    '', 'TRADE HISTORY (newest first)', ...(history.length ? history : ['No trades recorded yet. Trades made before this update are not listed.']),
+    '', 'TRADE HISTORY (newest first)', ...(history.length ? history : ['No trades in the last 15 days.']),
   ].join('\n');
 }
 
 /** Newest first, including transactions made before history was kept. */
-export const recentTxids = (grid: Logged) => [...grid.transactionIds].reverse().filter((id) => id !== 'paper').slice(0, 5);
+export const recentTxids = (grid: Logged) => [...grid.transactionIds].reverse().filter((id) => id !== 'sim').slice(0, 5);

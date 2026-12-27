@@ -9,6 +9,5 @@ services:
       - {key: ALLOWED_TELEGRAM_USER_IDS, sync: false}
       - {key: TURSO_DATABASE_URL, sync: false}
       - {key: TURSO_AUTH_TOKEN, sync: false}
-      - {key: LIVE_TRADING, sync: false}
       - {key: WALLET_ENCRYPTION_KEY, sync: false}
       - {key: MAX_LIVE_USD, sync: false}

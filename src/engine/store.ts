@@ -1,8 +1,8 @@
 import { createClient } from '@libsql/client';
-import type { PaperState } from './paperGrid';
+import type { GridState } from './gridLogic';
 
-const json = (s: PaperState) => JSON.stringify(s, (_k, v) => (typeof v === 'bigint' ? { $big: v.toString() } : v));
-const parse = (t: string) => JSON.parse(t, (_k, v) => (v && typeof v.$big === 'string' ? BigInt(v.$big) : v)) as PaperState;
+const json = (s: GridState) => JSON.stringify(s, (_k, v) => (typeof v === 'bigint' ? { $big: v.toString() } : v));
+const parse = (t: string) => JSON.parse(t, (_k, v) => (v && typeof v.$big === 'string' ? BigInt(v.$big) : v)) as GridState;
 
 /** Errors are thrown on purpose: with no database, the caller must not trade. */
 export async function tursoStore(url: string, authToken: string) {
@@ -16,7 +16,8 @@ export async function tursoStore(url: string, authToken: string) {
       args: [key, value],
     }),
     load: async () => (await db.execute('SELECT state FROM grids')).rows.map((r) => parse(String(r.state))),
-    save: async (s: PaperState) => void await db.execute({
+    remove: async (id: string) => void await db.execute({ sql: 'DELETE FROM grids WHERE id = ?', args: [id] }),
+    save: async (s: GridState) => void await db.execute({
       sql: 'INSERT INTO grids (id, state) VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET state = excluded.state',
       args: [s.grid.id, json(s)],
     }),

@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
-import { createPaperGrid, tick } from '../src/engine/paperGrid';
+import { planGrid, tick } from '../src/engine/gridLogic';
 import { entryPlan, planFrom, trade, type Fill, type LiveState } from '../src/engine/live';
 import { seal, unseal, walletIdFor } from '../src/engine/wallet';
 
 const px = (usd: number, now: number) => ({ satsPerUnit: String((usd / 200) * 1e6), bchUsd: '200', now });
-const planned = createPaperGrid({ id: 'l', category: 'x', name: 'L', decimals: 2, min: '0.85', max: '1.15', intervals: 6, investmentSats: 500_000n, takeProfit: '15', stopLoss: '8' }, px(1, 0)).grid;
+const planned = planGrid({ id: 'l', category: 'x', name: 'L', decimals: 2, min: '0.85', max: '1.15', intervals: 6, investmentSats: 500_000n, takeProfit: '15', stopLoss: '8' }, px(1, 0)).grid;
 let saved: LiveState[] = [];
 const save = async (s: LiveState) => { saved.push(s); };
 const filled = (supplyRaw: string, demandRaw: string): Fill => ({ kind: 'filled', transactionIds: ['abc'], supplyRaw, demandRaw, feeSats: '640' });
@@ -26,6 +26,8 @@ assert.equal(r.state, s, 'nothing booked when not filled');
 const boom = Object.assign(new Error('timeout'), { name: 'LimitOrderBroadcastError', transactionIds: [] });
 r = await trade(s, plan, async () => { throw boom; }, save);
 assert.ok(r.state.paused && r.state.pending);
+assert.equal(r.state.pending.reason, 'timeout');
+assert.match(r.message, /Error: timeout/);
 
 assert.equal(unseal(seal('secret words', 'k'.repeat(16)), 'k'.repeat(16)), 'secret words');
 assert.throws(() => unseal(seal('a', 'k'.repeat(16)), 'z'.repeat(16)));

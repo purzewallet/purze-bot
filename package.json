@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "tsx tests/levels.test.ts && tsx tests/autoSpotGrid.selftest.ts && tsx tests/paper.test.ts && tsx tests/tokenDetails.test.ts && tsx tests/live.test.ts",
+    "test": "tsx tests/levels.test.ts && tsx tests/autoSpotGrid.selftest.ts && tsx tests/gridLogic.test.ts && tsx tests/tokenDetails.test.ts && tsx tests/live.test.ts && tsx tests/funds.test.ts && tsx tests/balance.test.ts && tsx tests/cleanup.test.ts && tsx tests/restart.test.ts",
     "start": "tsx src/index.ts"
   },
   "dependencies": {

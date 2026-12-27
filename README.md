@@ -1,6 +1,6 @@
 # Purze Grid Bot
 
-A private Telegram bot for spot grid trading of Bitcoin Cash **CashTokens** on **Cauldron**, using the grid logic of Purze Wallet. It runs in **paper mode** by default. **Live mode** trades real BCH and is off until you enable it.
+A private Telegram bot for spot grid trading of Bitcoin Cash **CashTokens** on **Cauldron**, using the grid logic of Purze Wallet. **Every grid trades real BCH on mainnet.** There is no paper mode.
 
 > ## ⚠️ Read before using real funds
 >
@@ -16,9 +16,8 @@ A private Telegram bot for spot grid trading of Bitcoin Cash **CashTokens** on *
 ## Features
 
 - Pick a token by symbol, name or token ID, including unregistered tokens that have a Cauldron pool
-- Presets: Mild (±8%), Balanced (±15%), Risk taker (±30%), or your own range
-- Paper trading with pool and miner fee estimates
-- Live trading with a created or imported wallet, ToknSight transaction buttons
+- Presets: Mild (±4%), Balanced (±8%), Risk taker (±15%), or your own range
+- Trading with a created or imported wallet, ToknSight transaction buttons
 - Trade alerts, periodic updates, open orders and trade history
 
 ## How the grid works
@@ -47,9 +46,8 @@ The bot splits your range into price levels. About half of the investment buys t
 | `TURSO_DATABASE_URL` | yes | Database URL |
 | `TURSO_AUTH_TOKEN` | yes | Database token |
 | `RENDER_EXTERNAL_URL` | yes | Public HTTPS URL of the app. Render sets it for you |
-| `LIVE_TRADING` | no | `true` enables real trades. Default off |
-| `WALLET_ENCRYPTION_KEY` | for live | At least 16 characters. Generate with `openssl rand -hex 32` |
-| `MAX_LIVE_USD` | no | Largest live grid. Default `5` |
+| `WALLET_ENCRYPTION_KEY` | yes | At least 16 characters. Generate with `openssl rand -hex 32` |
+| `MAX_LIVE_USD` | no | Largest grid. Default `5` |
 | `PORT` | no | Default `10000` |
 
 Never commit `.env` or share these values. If you change or lose `WALLET_ENCRYPTION_KEY`, the stored wallet cannot be opened, so keep your seed backup.
@@ -83,42 +81,39 @@ npm start
 | `/grid` | Create a grid |
 | `/status` | Running grids and profit or loss |
 | `/details` | Open orders and trade history |
-| `/balance` | Cash and tokens held by each grid |
+| `/balance` | BCH and tokens the wallet holds on-chain |
 | `/updates` | Status update interval: 15 min, 1 h, 6 h or off |
 | `/pause`, `/resume` | Pause or resume all grids |
-| `/stop` | End a grid. Live grids: sell the tokens or keep them |
+| `/stop` | End a grid: sell its tokens or keep them |
 | `/wallet` | Create, import, view or remove the live wallet |
 | `/cancel` | Quit setup |
 | `/help` | Help |
 
-## Paper trading (start here)
+## Trading
 
-1. Send `/grid`, pick a token and check its ID.
-2. Pick a style and an amount.
-3. Tap **Create PAPER**.
-4. Watch several buys and sells before considering live mode.
-
-Paper fills assume a 0.3% pool fee and 640 sats miner fee per trade. They ignore price impact and slippage, so real results can be worse.
-
-## Live trading
-
-1. Set `LIVE_TRADING=true` and `WALLET_ENCRYPTION_KEY`, then redeploy.
+1. Set `WALLET_ENCRYPTION_KEY`, then deploy.
 2. Send `/wallet` and **Create** (write the seed down; it is deleted after 5 minutes) or **Import** (seed phrase or WIF; your message is deleted right away).
-3. Send BCH to the address shown: your investment plus at least 10,000 sats.
-4. Send `/grid`, choose an amount within the limit, tap **Create LIVE** and confirm.
+3. Send BCH to the address shown: at least the amount you plan to invest. A 10,000 sat fee buffer is taken out of that amount.
+4. Send `/grid`, choose an amount within the limit, tap **Create grid** and confirm.
 5. Check the transaction on ToknSight.
 
-Limits: one live grid at a time, single address at `m/44'/145'/0'/0/0` (an imported HD wallet shows only that address).
+Several live grids can run at once. Each new one must fit in the BCH that running grids have not claimed. `MAX_LIVE_USD` applies per grid, not in total.
+
+Limits: single address at `m/44'/145'/0'/0/0` (an imported HD wallet shows only that address).
 
 If a broadcast result is unclear, or the bot stops in the middle of a trade, the grid pauses and is **not retried**. Check the wallet on ToknSight, then `/stop` that grid.
 
-`/pause` stops new trades; it cannot cancel a transaction already sent. `LIVE_TRADING=false` stops live checks entirely, **including stop loss**.
+`/pause` stops new trades; it cannot cancel a transaction already sent. To stop all checks, **including stop loss**, suspend the service.
+
+## Data cleanup
+
+Once a day the bot deletes grids that ended more than 15 days ago and old paper grids, and drops trade history older than 15 days from running grids. Running grids are never deleted. Transactions stay on-chain.
 
 ## Project layout
 
 ```
 src/index.ts     Telegram commands and price loop
-src/engine/      paper and live trading, wallet, history, storage
+src/engine/      grid decisions, trading, wallet, history, storage
 src/grid/        grid and Cauldron logic from Purze Wallet
 tests/           npm test
 ```

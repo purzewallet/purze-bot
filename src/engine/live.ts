@@ -1,9 +1,10 @@
-// Turns a paper decision into a real Cauldron order, and books only what actually filled.
+// Turns a grid decision into a real Cauldron order, and books only what actually filled.
 import * as g from '../grid/autoSpotGrid';
 import * as m from '../grid/limitOrderMath';
 import { makeAutoGridLots } from '../grid/fromApp';
-import type { Market, PaperState } from './paperGrid';
+import type { Market, GridState } from './gridLogic';
 import { record } from './details';
+import { stuckText, type Pending } from './stuck';
 
 export const TOLERANCE_BPS = 100;
 export const EXIT_SLIPPAGE_BPS = 300;
@@ -22,7 +23,7 @@ export const exitPlan = (grid: g.AutoSpotGrid, mk: Market): Plan => ({
   side: 'sell', exit: true, amountRaw: g.autoSpotGridHoldingAmountRaw(grid), limit: (marketBch(mk, grid.decimals) * BigInt(10_000 - EXIT_SLIPPAGE_BPS)) / 10_000n,
 });
 
-/** What the paper tick decided, read from the difference between the two states. */
+/** What the tick decided, read from the difference between the two states. */
 export function planFrom(before: g.AutoSpotGrid, after: g.AutoSpotGrid, mk: Market): Plan | null {
   if (after.status !== 'active') return g.autoSpotGridHoldingAmountRaw(before) > 0n ? exitPlan(before, mk) : null;
   const level = (side: 'buy' | 'sell', i: number) => g.autoSpotGridTradeLimitPrice(side, BigInt(before.levelPricesBch![i]), TOLERANCE_BPS);
@@ -60,7 +61,7 @@ export function applyFill(grid: g.AutoSpotGrid, p: Plan, fill: Extract<Fill, { k
   return next;
 }
 
-export type LiveState = PaperState & { live?: boolean; paused?: boolean; lastError?: string; pending?: { side: string; at: number } };
+export type LiveState = GridState & { live?: boolean; paused?: boolean; lastError?: string; pending?: Pending };
 
 /**
  * Saves "pending" before anything can be broadcast. If the outcome is unknown (broadcast error, or a crash),
@@ -75,9 +76,10 @@ export async function trade(state: LiveState, plan: Plan, execute: Execute, save
     const reason = e instanceof Error ? e.message : 'Trade failed';
     if (e instanceof Error && e.name === 'LimitOrderBroadcastError') {
       const ids = (e as Error & { transactionIds?: string[] }).transactionIds ?? [];
-      const stuck = { ...state, paused: true, pending: { side: plan.side, at: Date.now() } };
+      const pending: Pending = { side: plan.side, at: Date.now(), reason, txids: ids, amount: `${m.formatFixedDecimal(plan.amountRaw, state.grid.decimals)} ${state.grid.displayName}` };
+      const stuck = { ...state, paused: true, pending };
       await save(stuck);
-      return { state: stuck, filled: false, txids: ids, message: `⚠️ ${state.grid.displayName} paused: the ${plan.side} may or may not have been sent. Check your wallet on ToknSight, then /stop this grid.\n${shortIds(ids)}` };
+      return { state: stuck, filled: false, txids: ids, message: stuckText(state.grid.displayName, pending) };
     }
     await save(state);
     throw new Error(reason);
